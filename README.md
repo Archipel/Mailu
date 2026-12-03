@@ -205,8 +205,32 @@ Files: `app/mailu/models.py`, `app/mailu/schemas.py`, `app/mailu/utils.py`,
 `app/mailu/ui/templates/sso_choose.html`,
 `app/migrations/versions/9e4b6d2a7c15_sso_identities.py`.
 
-Tests (25, run inside the image because of its pinned Flask stack):
+Tests (27 with the product-name ones below; run inside the image because of
+its pinned Flask stack):
 
     podman build -t localhost/mailu-admin:sso-test .
     podman run --rm -v ./tests:/tests:ro,z -w /app -e PYTHONPATH=/app \
         --entrypoint python3 localhost/mailu-admin:sso-test /tests/test_sso_proxy.py
+
+## Product name ImagiroMail (2026-12-03)
+
+The admin shows the fork's name instead of Mailu where users see it; nothing
+functional is renamed (packages, env variables, image, cookie and DB names,
+the `X-Mailu-*` headers all stay).
+
+- `PRODUCT_NAME` (new default `ImagiroMail`): browser title
+  `ImagiroMail Admin[ - <SITENAME>]` (was `Mailu-Admin - <SITENAME>`) and the
+  footer, which now reads "ImagiroMail, based on Mailu (MIT licence)" and
+  keeps the link to github.com/Mailu/Mailu.
+- `SITENAME` default `Mailu` → `ImagiroMail`: the sidebar brand. **The
+  environment overrides this default**: if `mailu-config` sets `SITENAME`
+  (upstream's setup writes one), the sidebar shows that value until it is
+  changed there too.
+- Left alone: `WEBSITE` (default `https://mailu.io`, the sidebar's "Website"
+  link) and the hard-coded "Help" link to mailu.io, since there is no
+  ImagiroMail site or documentation yet; the `Project-Id-Version: Mailu`
+  headers of the translation catalogues (not shown anywhere).
+- Outside this image: webmail (Roundcube `product_name` is `Mailu Webmail` in
+  `webmails/roundcube/config.inc.php` of the fork).
+
+Files: `app/mailu/configuration.py`, `app/mailu/ui/templates/base.html`.

@@ -6,7 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="stylesheet" href="{{ url_for('.static', filename='vendor.css') }}">
     <link rel="stylesheet" href="{{ url_for('.static', filename='app.css') }}">
-    <title>Mailu-Admin - {{ config["SITENAME"] }}</title>
+    <title>{{ config["PRODUCT_NAME"] }} Admin{% if config["SITENAME"] != config["PRODUCT_NAME"] %} - {{ config["SITENAME"] }}{% endif %}</title>
   </head>
   <body class="hold-transition sidebar-mini layout-fixed">
     <div class="wrapper">
@@ -59,7 +59,7 @@
       <footer class="main-footer">
         Built with <i class="fa fa-heart"></i> using <a class="white-text" href="http://flask.pocoo.org/">Flask</a> and
         <a class="white-text" href="https://adminlte.io/themes/v3/index3.html">AdminLTE</a>
-        <span class="pull-right"><i class="fa fa-code-fork"></i>on <a class="white-text" href="https://github.com/Mailu/Mailu">Github</a></a></span>
+        <span class="pull-right">{{ config["PRODUCT_NAME"] }}, <i class="fa fa-code-fork"></i> based on <a class="white-text" href="https://github.com/Mailu/Mailu">Mailu</a> (MIT licence)</span>
       </footer>
     </div>
     <script src="{{ url_for('.static', filename='vendor.js') }}"></script>

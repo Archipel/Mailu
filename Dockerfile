@@ -34,3 +34,7 @@ COPY app/mailu/ui/templates/login.html /app/mailu/ui/templates/login.html
 COPY app/mailu/utils.py /app/mailu/utils.py
 COPY app/mailu/ui/templates/sso_choose.html /app/mailu/ui/templates/sso_choose.html
 COPY app/migrations/versions/9e4b6d2a7c15_sso_identities.py /app/migrations/versions/9e4b6d2a7c15_sso_identities.py
+
+# Product name ImagiroMail (2026-12-03) - see README.md. configuration.py
+# above carries the PRODUCT_NAME / SITENAME defaults.
+COPY app/mailu/ui/templates/base.html /app/mailu/ui/templates/base.html

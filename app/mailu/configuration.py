@@ -50,7 +50,10 @@ DEFAULT_CONFIG = {
     'DEFAULT_SPAM_THRESHOLD': 80,
     'MESSAGE_RATELIMIT': '10000/day',
     # Web settings
-    'SITENAME': 'Mailu',
+    # PRODUCT_NAME: the fork's name, shown in page titles and the footer.
+    # SITENAME: the installation's name (sidebar brand); the env may override it.
+    'PRODUCT_NAME': 'ImagiroMail',
+    'SITENAME': 'ImagiroMail',
     'WEBSITE': 'https://mailu.io',
     'WEB_ADMIN': '/admin',
     'WEB_WEBMAIL': '/webmail',

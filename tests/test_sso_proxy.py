@@ -315,6 +315,23 @@ class SsoProxyTest(unittest.TestCase):
         with self.app.app_context():
             self.assertEqual(models.User.sso_candidates('evil@partner.org'), [])
 
+    # --- product name -------------------------------------------------------
+
+    def test_login_page_shows_imagiromail_with_mailu_credit(self):
+        page = self.client.get('/ui/login').data.decode()
+        self.assertIn('<title>ImagiroMail Admin</title>', page)
+        self.assertIn('brand-text font-weight-light">ImagiroMail<', page)
+        self.assertIn('based on <a class="white-text" href="https://github.com/Mailu/Mailu">Mailu</a>', page)
+        self.assertNotIn('Mailu-Admin', page)
+
+    def test_title_keeps_the_product_name_when_sitename_is_set(self):
+        self.app.config['SITENAME'] = 'Weyn Mail'
+        try:
+            page = self.client.get('/ui/login').data.decode()
+        finally:
+            self.app.config['SITENAME'] = 'ImagiroMail'
+        self.assertIn('<title>ImagiroMail Admin - Weyn Mail</title>', page)
+
     # --- regressions for code shared with the spam allowlist ---------------
 
     def test_spam_allowlist_still_saves_normalised(self):
