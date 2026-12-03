@@ -7,3 +7,12 @@
 {% block subtitle %}
 {% trans %}to access the administration tools{% endtrans %}
 {% endblock %}
+
+{% block content %}
+{% if config['SSO_PROXY_SECRET'] %}
+{% call macros.card() %}
+<a href="{{ url_for('.sso_proxy') }}" class="btn btn-primary">{{ config['SSO_PROXY_LABEL'] }}</a>
+{% endcall %}
+{% endif %}
+{{ super() }}
+{% endblock %}

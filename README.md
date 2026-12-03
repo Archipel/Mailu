@@ -96,3 +96,61 @@ branch `feat/spam-allowlist`) and rspamd's `milter_headers.conf` custom routine
   `hmac(SECRET_KEY, "mailu-allowlist")`, 5-minute window; /internal itself has no auth.
 - `DEFAULT_SPAM_THRESHOLD` (env, default 80) for new users; prod sets 40 in
   `mailu-config`.
+
+## Single sign-on through an authenticating proxy (2026-12-03, ImagiroMail)
+
+Our Mailu fork goes by the working name **ImagiroMail** from here on; image and
+deployment names are unchanged.
+
+Mailu 1.8 can only check its own stored passwords. This overlay adds a login that
+trusts an authenticating proxy (oauth2-proxy in front of Kanidm), the same
+pattern as `shared-hosting-k8config/odoo/oauth2-proxy/`. Upstream Mailu got a
+comparable feature in 2.0 (`PROXY_AUTH_*`); ours differs on purpose: it needs a
+shared secret instead of an IP allowlist, and it never creates accounts.
+
+What it does:
+
+- `GET /admin/ui/sso/proxy` logs in the mailbox named in `X-Sso-User`, but only
+  when the request also carries the shared secret in `X-Sso-Secret`.
+- The address must be an existing, enabled mailbox. Nothing is created.
+- `/admin/ui/login` keeps working with the mailbox password and shows an extra
+  "Sign in with single sign-on" button while the feature is on.
+- Logging out after an SSO login redirects to `SSO_PROXY_LOGOUT_URL` if set.
+- IMAP, POP3 and SMTP are untouched: mail clients keep using the mailbox
+  password or a per-device token.
+- Webmail is untouched too; it still asks for the mailbox password.
+
+Settings (all optional; the feature is **off while `SSO_PROXY_SECRET` is empty**):
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `SSO_PROXY_SECRET` / `SSO_PROXY_SECRET_FILE` | empty | shared secret the proxy must send |
+| `SSO_PROXY_USER_HEADER` | `X-Sso-User` | header with the mailbox address |
+| `SSO_PROXY_SECRET_HEADER` | `X-Sso-Secret` | header with the shared secret |
+| `SSO_PROXY_LOGOUT_URL` | empty | where to go after logging out of an SSO session |
+| `SSO_PROXY_LABEL` | `Sign in with single sign-on` | button text on the login page |
+
+Files: `app/mailu/ui/views/base.py`, `app/mailu/ui/templates/login.html`,
+`app/mailu/configuration.py`.
+
+Wiring it up (not done; nothing is deployed):
+
+1. A Kanidm OAuth2 client for the mail admin, with a scope map for the group
+   that may use it. The `email` claim must be the mailbox address.
+2. An oauth2-proxy with `injectResponseHeaders` for `X-Sso-User` (claim `email`)
+   and `X-Sso-Secret` (from a Secret file), as in the Odoo `alpha.yaml`.
+3. A separate Ingress for the single path `/admin/ui/sso/proxy` with
+   `auth-url`, `auth-signin` and
+   `auth-response-headers: "X-Sso-User,X-Sso-Secret"`. Every other path stays
+   on the existing Ingress, so password login is not affected.
+4. `SSO_PROXY_SECRET_FILE` on the admin deployment, pointing at the same Secret.
+
+Why the secret: the admin is reachable through other Ingress paths and from
+inside the cluster. Without it, anyone who can reach the admin could send
+`X-Sso-User` themselves.
+
+Tests (11, run inside the image because of its pinned Flask stack):
+
+    podman build -t localhost/mailu-admin:sso-test .
+    podman run --rm -v ./tests:/tests:ro,z -w /app -e PYTHONPATH=/app \
+        --entrypoint python3 localhost/mailu-admin:sso-test /tests/test_sso_proxy.py

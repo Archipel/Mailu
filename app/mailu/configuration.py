@@ -66,6 +66,16 @@ DEFAULT_CONFIG = {
     # 1 hour made form submissions from tabs older than an hour fail silently
     'WTF_CSRF_TIME_LIMIT': None,
     'CREDENTIAL_ROUNDS': 12,
+    # Single sign-on through an authenticating proxy (oauth2-proxy + Kanidm).
+    # Off while SSO_PROXY_SECRET is empty. The proxy must send the mailbox
+    # address in SSO_PROXY_USER_HEADER together with the shared secret in
+    # SSO_PROXY_SECRET_HEADER; the user header alone is never trusted.
+    # SSO_PROXY_SECRET_FILE is honoured like every other *_FILE variable.
+    'SSO_PROXY_SECRET': '',
+    'SSO_PROXY_USER_HEADER': 'X-Sso-User',
+    'SSO_PROXY_SECRET_HEADER': 'X-Sso-Secret',
+    'SSO_PROXY_LOGOUT_URL': '',
+    'SSO_PROXY_LABEL': 'Sign in with single sign-on',
     # Host settings
     'HOST_IMAP': 'imap',
     'HOST_LMTP': 'imap:2525',

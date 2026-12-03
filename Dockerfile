@@ -20,3 +20,9 @@ COPY app/mailu/ui/forms.py /app/mailu/ui/forms.py
 COPY app/mailu/ui/views/users.py /app/mailu/ui/views/users.py
 COPY app/mailu/ui/templates/user/settings.html /app/mailu/ui/templates/user/settings.html
 COPY app/migrations/versions/7d2f1c0a9b31_spam_allowlist.py /app/migrations/versions/7d2f1c0a9b31_spam_allowlist.py
+
+# Single sign-on through an authenticating proxy (2026-12-03) - see README.md.
+# configuration.py above already carries the SSO_PROXY_* defaults; the feature
+# stays off until SSO_PROXY_SECRET is set.
+COPY app/mailu/ui/views/base.py /app/mailu/ui/views/base.py
+COPY app/mailu/ui/templates/login.html /app/mailu/ui/templates/login.html
