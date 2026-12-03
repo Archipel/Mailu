@@ -31,6 +31,11 @@
   {{ macros.form_field(form.enable_pop) }}
   {% endcall %}
 
+  {% call macros.card(_("Single sign-on"), theme="warning") %}
+  {{ macros.form_field(form.sso_identities, rows=4) }}
+  <p class="help-block">{{ form.sso_identities.description }}</p>
+  {% endcall %}
+
   {{ macros.form_field(form.submit) }}
 </form>
 {% endblock %}

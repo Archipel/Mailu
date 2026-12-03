@@ -26,3 +26,11 @@ COPY app/migrations/versions/7d2f1c0a9b31_spam_allowlist.py /app/migrations/vers
 # stays off until SSO_PROXY_SECRET is set.
 COPY app/mailu/ui/views/base.py /app/mailu/ui/views/base.py
 COPY app/mailu/ui/templates/login.html /app/mailu/ui/templates/login.html
+
+# Several single-sign-on identities per mailbox (2026-12-03) - see README.md.
+# models.py, schemas.py, forms.py, users.py, dovecot.py and user/create.html
+# above already carry their part; the migration adds user.sso_identities on a
+# manual `flask db upgrade`.
+COPY app/mailu/utils.py /app/mailu/utils.py
+COPY app/mailu/ui/templates/sso_choose.html /app/mailu/ui/templates/sso_choose.html
+COPY app/migrations/versions/9e4b6d2a7c15_sso_identities.py /app/migrations/versions/9e4b6d2a7c15_sso_identities.py

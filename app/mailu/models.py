@@ -476,22 +476,67 @@ class User(Base, Email):
     # domains, lower case). Only honoured when DMARC passes; see default.sieve.
     spam_allowlist = db.Column(CommaSeparatedList, nullable=True, default=list)
 
+    # Single sign-on identities coupled to this mailbox (full addresses, lower
+    # case): whoever the authenticating proxy vouches for as one of them may
+    # log in here, besides the owner of the mailbox's own address. Edited by
+    # global admins and domain managers only; see ui/views/base.py sso_proxy.
+    sso_identities = db.Column(CommaSeparatedList, nullable=True, default=list)
+
     SPAM_ALLOWLIST_MAX = 500
+    SSO_IDENTITIES_MAX = 50
     _ALLOW_ADDRESS = re.compile(r'^[^@\s",;\\<>()\[\]]+@[a-z0-9-]+(\.[a-z0-9-]+)+$')
     _ALLOW_DOMAIN = re.compile(r'^[a-z0-9-]+(\.[a-z0-9-]+)+$')
 
     @classmethod
+    def normalize_address(cls, value):
+        """ return a lower-case full e-mail address, or None when the value is
+        not one. Quotes, backslashes, commas and the like are refused, so the
+        result is safe in a sieve string and in a CommaSeparatedList.
+        """
+        value = (value or '').strip().lower()
+        return value if cls._ALLOW_ADDRESS.match(value) else None
+
+    @classmethod
+    def normalize_sso_identity(cls, value):
+        """ a full address as normalize_address, minus anything that looks
+        like a wildcard: identities only ever match exactly """
+        value = cls.normalize_address(value)
+        return value if value and not set(value) & set('*?%') else None
+
+    @classmethod
     def normalize_allowlist_entry(cls, value):
         """ return a lower-case sender address or bare domain, or None when
-        the value is neither. The result is rendered into a sieve string, so
-        anything that could break out of one (quotes, backslashes) is refused.
+        the value is neither (same character rules as normalize_address).
         """
         value = (value or '').strip().lower()
         if value.startswith('@'):
             value = value[1:]
-        if cls._ALLOW_ADDRESS.match(value) or cls._ALLOW_DOMAIN.match(value):
+        if cls.normalize_address(value) or cls._ALLOW_DOMAIN.match(value):
             return value
         return None
+
+    @classmethod
+    def sso_candidates(cls, identity):
+        """ enabled mailboxes a single-sign-on identity may log in to: the
+        mailbox with that very address (if any) first, then every mailbox that
+        lists the identity in sso_identities, by address. Case-insensitive.
+        """
+        identity = (identity or '').strip().lower()
+        found = [cls.query.get(identity)] if identity else []
+        address = cls.normalize_sso_identity(identity)
+        if address:
+            # LIKE only narrows the scan; exact membership is checked below.
+            # The pattern is bound as a plain string, not through the list type.
+            pattern = sqlalchemy.literal('%' + address + '%', sqlalchemy.String)
+            coupled = cls.query.filter(cls.sso_identities.like(pattern)).all()
+            found += sorted((user for user in coupled
+                             if address in (user.sso_identities or [])),
+                            key=lambda user: user.email)
+        candidates = []
+        for user in found:
+            if user and user.enabled and user not in candidates:
+                candidates.append(user)
+        return candidates
 
     @property
     def spam_allowlist_addresses(self):

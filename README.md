@@ -149,7 +149,63 @@ Why the secret: the admin is reachable through other Ingress paths and from
 inside the cluster. Without it, anyone who can reach the admin could send
 `X-Sso-User` themselves.
 
-Tests (11, run inside the image because of its pinned Flask stack):
+### Several sign-on addresses per mailbox
+
+Owner's requirement: "Multiple mail addresses should be able to be coupled to
+one account. Logging in with any of these mail addresses should work."
+
+- `user.sso_identities` (migration `9e4b6d2a7c15`): full e-mail addresses
+  whose single-sign-on identity may also open this mailbox. Stored like
+  `spam_allowlist` (comma-separated, lower case), edited one per line in the
+  **Single sign-on** card of the admin user form (`/ui/user/edit/<mailbox>`),
+  i.e. only by global admins and managers of the mailbox's domain. The user's
+  own settings page does not offer it: the list grants access to the mailbox.
+- Entries must be full addresses (`User.normalize_sso_identity`: the
+  allowlist's address rule, no bare domains, no `*`, `?` or `%`). No
+  uniqueness: one identity may open many mailboxes, a mailbox may list many
+  identities.
+- `/ui/sso/proxy` collects the candidates (`User.sso_candidates`): the enabled
+  mailbox with the identity's own address, plus every enabled mailbox listing
+  the identity; case-insensitive, trimmed. None: the existing 403. One: log in.
+  Several: a chooser page.
+- The chooser's links go back to the **same proxy-protected path**
+  (`?mailbox=…&ts=…&sig=…`), so a pick passes the proxy and the secret check
+  again and is re-checked against that request's candidates (not a candidate:
+  403). Each link is signed (HMAC under a key derived from `SECRET_KEY`) for
+  the identity and the mailbox and lives 10 minutes; an unsigned, foreign or
+  stale pick just shows the chooser again, so a third-party page cannot pick a
+  mailbox for a visitor (login CSRF). The page is sent `no-store` and
+  `no-referrer`.
+- The audit line now reads `SSO proxy login: <identity> as <mailbox>`.
+- The text-list handling shared with the spam allowlist lives in
+  `forms.LineListField` and `User.normalize_address`; the HMAC helpers shared
+  with the allowlist hook in `utils.sign` / `utils.signed_recently` (the
+  hook's key and signature format are unchanged, and tested).
+
+**Manual migration step** (this image does not migrate on start), once, after
+the new image is running:
+
+    kubectl -n mailu-mailserver exec deploy/mailu-admin -- flask db upgrade
+
+It only adds the nullable column `user.sso_identities` (`flask db current`
+should then print `9e4b6d2a7c15 (head)`; `flask db downgrade` drops it
+again). Until it has run, every page that loads a user fails, so run it right
+after the rollout. The old pod cannot run it (its image lacks the revision);
+to add the column before the rollout instead, which the old code ignores, run
+in the database `ALTER TABLE "user" ADD COLUMN sso_identities TEXT;` and
+`UPDATE alembic_version SET version_num = '9e4b6d2a7c15';`.
+
+With this, the Kanidm `email` claim no longer has to equal a mailbox address:
+it can be any address an admin has coupled to the mailboxes.
+
+Files: `app/mailu/models.py`, `app/mailu/schemas.py`, `app/mailu/utils.py`,
+`app/mailu/ui/forms.py`, `app/mailu/ui/views/base.py`,
+`app/mailu/ui/views/users.py`, `app/mailu/internal/views/dovecot.py`,
+`app/mailu/ui/templates/user/create.html`,
+`app/mailu/ui/templates/sso_choose.html`,
+`app/migrations/versions/9e4b6d2a7c15_sso_identities.py`.
+
+Tests (25, run inside the image because of its pinned Flask stack):
 
     podman build -t localhost/mailu-admin:sso-test .
     podman run --rm -v ./tests:/tests:ro,z -w /app -e PYTHONPATH=/app \

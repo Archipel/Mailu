@@ -1,13 +1,10 @@
-from mailu import models
+from mailu import models, utils
 from mailu.internal import internal
 from flask import current_app as app
 
 import flask
 import socket
 import os
-import hashlib
-import hmac
-import time
 
 @internal.route("/dovecot/passdb/<path:user_email>")
 def dovecot_passdb_dict(user_email):
@@ -53,12 +50,6 @@ def dovecot_sieve_data(user_email):
     return flask.jsonify(flask.render_template("default.sieve", user=user))
 
 
-def _allowlist_key():
-    """ the key the imap container derives in core/dovecot/start.py """
-    return hmac.new(app.config["SECRET_KEY"].encode(), b"mailu-allowlist",
-                    hashlib.sha256).hexdigest().encode()
-
-
 @internal.route("/dovecot/allowlist/<action>/<path:user_email>", methods=["POST"])
 def dovecot_allowlist(action, user_email):
     """ Add or remove one sender on a user's spam allowlist. Called by the
@@ -72,11 +63,9 @@ def dovecot_allowlist(action, user_email):
     sender = flask.request.get_data(as_text=True).strip()
     stamp = flask.request.headers.get("X-Mailu-Timestamp", "")
     signature = flask.request.headers.get("X-Mailu-Signature", "")
-    if not stamp.isdigit() or abs(time.time() - int(stamp)) > 300:
-        flask.abort(403)
-    expected = hmac.new(_allowlist_key(), "\n".join((action, user_email, sender, stamp)).encode(),
-                        hashlib.sha256).hexdigest()
-    if not hmac.compare_digest(expected, signature):
+    # key: the one the imap container derives in core/dovecot/start.py
+    if not utils.signed_recently(signature, stamp, "mailu-allowlist",
+                                 action, user_email, sender):
         flask.abort(403)
     user = models.User.query.get(user_email) or flask.abort(404)
     try:

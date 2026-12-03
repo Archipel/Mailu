@@ -58,6 +58,26 @@ def get_locale():
     return language
 
 
+# Signatures under purpose-specific keys derived from SECRET_KEY
+def derived_key(label):
+    """ key for one purpose; the imap container derives "mailu-allowlist"
+    the same way (core/dovecot/start.py), so the format is fixed """
+    return hmac.new(flask.current_app.config['SECRET_KEY'].encode(),
+                    label.encode(), 'sha256').hexdigest().encode()
+
+def sign(label, *parts):
+    """ hex HMAC-SHA256 of the newline-joined parts under derived_key(label) """
+    return hmac.new(derived_key(label), '\n'.join(parts).encode(),
+                    'sha256').hexdigest()
+
+def signed_recently(signature, stamp, label, *parts, window=300):
+    """ True when signature == sign(label, *parts, stamp) and the unix-time
+    stamp lies within `window` seconds of now (either direction) """
+    if not (stamp or '').isdigit() or abs(time.time() - int(stamp)) > window:
+        return False
+    return hmac.compare_digest(sign(label, *parts, stamp), signature or '')
+
+
 # Proxy fixer
 class PrefixMiddleware(object):
     """ fix proxy headers """
