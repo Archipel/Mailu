@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+
+{% block title %}
+{% trans %}Choose a mailbox{% endtrans %}
+{% endblock %}
+
+{% block subtitle %}
+{% trans %}signed in as{% endtrans %} {{ identity }}
+{% endblock %}
+
+{% block content %}
+{% call macros.card() %}
+<p>{% trans %}Your single sign-on account opens several mailboxes. Which one do you want to manage?{% endtrans %}</p>
+<div class="list-group">
+  {% for user, href in choices %}
+  <a class="list-group-item list-group-item-action" href="{{ href }}">{{ user }}{% if user.displayed_name %} <small class="text-muted">{{ user.displayed_name }}</small>{% endif %}</a>
+  {% endfor %}
+</div>
+{% endcall %}
+{% endblock %}

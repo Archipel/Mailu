@@ -1165,7 +1165,8 @@ class UserSchema(BaseSchema):
         exclude_by_value = {
             'forward_destination': [[]],
             'spam_allowlist':      [[]],
-            'tokens':              [[]],
+            'sso_identities':      [[]],
+            'tokens':             [[]],
             'fetches':             [[]],
             'manager_of':          [[]],
             'reply_enddate':       ['2999-12-31'],
@@ -1175,6 +1176,7 @@ class UserSchema(BaseSchema):
     email = fields.String(required=True)
     tokens = fields.Nested(TokenSchema, many=True)
     spam_allowlist = CommaSeparatedListField()
+    sso_identities = CommaSeparatedListField()
     fetches = fields.Nested(FetchSchema, many=True)
 
     password = PasswordField(required=True, metadata={'model': models.User})

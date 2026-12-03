@@ -41,16 +41,48 @@ class MultipleEmailAddressesVerify(object):
         if not pattern.match(field.data.replace(" ", "")):
             raise validators.ValidationError(self.message)
 
-class SpamAllowlistVerify(object):
-    def __init__(self, message=_('One e-mail address or domain per line.')):
-        self.message = message
+class LineListField(fields.TextAreaField):
+    """ A list column (CommaSeparatedList) edited as text, one entry per line;
+    commas separate entries too. Each entry goes through User.<normalize>,
+    which returns its canonical form or None for junk. Junk or more than
+    User.<maximum> entries fail validation, naming the offending entries.
+    The field's data is the sorted, de-duplicated list, ready for
+    populate_obj. A post without the field keeps the stored list.
+    (User is looked up by name at request time: models imports late here.)
+    """
 
-    def __call__(self, form, field):
+    def __init__(self, label=None, validators=None, normalize=None,
+                 maximum=None, message=None, **kwargs):
+        kwargs.setdefault('default', list)
+        super().__init__(label, validators, **kwargs)
+        self.normalize, self.maximum, self.message = normalize, maximum, message
+        self.entries = []
+
+    def _user_attr(self, name):
         from mailu.models import User
-        entries = [line for line in (field.data or '').replace(',', '\n').splitlines() if line.strip()]
-        if len(entries) > User.SPAM_ALLOWLIST_MAX:
-            raise validators.ValidationError(_('At most %(n)s senders.', n=User.SPAM_ALLOWLIST_MAX))
-        bad = [entry.strip() for entry in entries if User.normalize_allowlist_entry(entry) is None]
+        return getattr(User, name)
+
+    def _value(self):
+        if self.errors and self.raw_data:
+            return self.raw_data[0]  # give the refused text back to fix
+        if isinstance(self.data, (list, tuple, set)):
+            return '\n'.join(self.data)
+        return self.data or ''
+
+    def process_formdata(self, valuelist):
+        if not valuelist:
+            return
+        normalize = self._user_attr(self.normalize)
+        self.entries = [line.strip() for line in valuelist[0].replace(',', '\n').splitlines()
+                        if line.strip()]
+        self.data = sorted({entry for entry in map(normalize, self.entries) if entry})
+
+    def pre_validate(self, form):
+        maximum = self._user_attr(self.maximum)
+        if len(self.entries) > maximum:
+            raise validators.ValidationError(_('At most %(n)s entries.', n=maximum))
+        normalize = self._user_attr(self.normalize)
+        bad = [entry for entry in self.entries if normalize(entry) is None]
         if bad:
             raise validators.ValidationError('%s: %s' % (self.message, ', '.join(bad[:5])))
 
@@ -107,6 +139,15 @@ class UserForm(flask_wtf.FlaskForm):
     displayed_name = fields.StringField(_('Displayed name'))
     comment = fields.StringField(_('Comment'))
     enabled = fields.BooleanField(_('Enabled'), default=True)
+    # Grants access to the mailbox, so it lives on this admin-only form and
+    # not on UserSettingsForm, which the mailbox owner can submit.
+    sso_identities = LineListField(_('Single sign-on identities'),
+        normalize='normalize_sso_identity', maximum='SSO_IDENTITIES_MAX',
+        message=_('One full e-mail address per line.'),
+        description=_('Single sign-on accounts that may also log in to this mailbox, '
+                      'one full e-mail address per line. Signing in as one of them '
+                      'opens this mailbox, or offers a choice when several mailboxes '
+                      'list the same address.'))
     submit = fields.SubmitField(_('Save'))
 
 
@@ -123,8 +164,9 @@ class UserSettingsForm(flask_wtf.FlaskForm):
     displayed_name = fields.StringField(_('Displayed name'))
     spam_enabled = fields.BooleanField(_('Enable spam filter'))
     spam_threshold = fields_.IntegerSliderField(_('Spam filter tolerance'))
-    spam_allowlist = fields.TextAreaField(_('Never send mail from these senders to Junk'),
-        [validators.Optional(), SpamAllowlistVerify()],
+    spam_allowlist = LineListField(_('Never send mail from these senders to Junk'),
+        normalize='normalize_allowlist_entry', maximum='SPAM_ALLOWLIST_MAX',
+        message=_('One e-mail address or domain per line.'),
         description=_('One address (news@example.com) or domain (example.com) per line. '
                       'Only applies when the sender passes DMARC. Moving a message out of '
                       'Junk adds its sender; moving one into Junk removes it.'))
