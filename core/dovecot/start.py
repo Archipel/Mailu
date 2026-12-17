@@ -9,6 +9,7 @@ import logging as log
 import sys
 
 from podop import run_server
+import podop_dict24  # noqa: F401  Dovecot 2.4 dict protocol 4.x
 from socrate import system, conf
 
 log.basicConfig(stream=sys.stderr, level=os.environ.get("LOG_LEVEL", "WARNING"))
@@ -27,7 +28,7 @@ os.environ["FRONT_ADDRESS"] = system.get_host_address_from_environment("FRONT", 
 os.environ["ADMIN_ADDRESS"] = system.get_host_address_from_environment("ADMIN", "admin")
 os.environ["ANTISPAM_WEBUI_ADDRESS"] = system.get_host_address_from_environment("ANTISPAM_WEBUI", "antispam:11334")
 
-for dovecot_file in glob.glob("/conf/*.conf"):
+for dovecot_file in glob.glob("/conf/*.conf") + glob.glob("/conf/*.lua"):
     conf.jinja(dovecot_file, os.environ, os.path.join("/etc/dovecot", os.path.basename(dovecot_file)))
 
 os.makedirs("/conf/bin", exist_ok=True)
