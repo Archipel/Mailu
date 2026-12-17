@@ -1,0 +1,25 @@
+[package]
+name = "imagiromail-imap"
+version = "0.1.0"
+edition = "2024"
+description = "ImagiroMail imap container entrypoint: config rendering, Dovecot dict proxy to the admin API, spam allowlist hook"
+publish = false
+
+[dependencies]
+hex = "0.4"
+hmac = "0.12"
+mailparse = "0.16"
+minijinja = "2"
+minijinja-contrib = { version = "2", features = ["pycompat"] }
+percent-encoding = "2"
+serde_json = "1"
+sha2 = "0.10"
+# Plain HTTP to the in-cluster admin only: no TLS stack.
+ureq = { version = "3", default-features = false, features = ["json"] }
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
